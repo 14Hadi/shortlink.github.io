@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Shortener Lokal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .copy-animation {
+            animation: copySuccess 0.3s ease-in-out;
+        }
+        @keyframes copySuccess {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-white mb-2">🔗 URL Shortener</h1>
+            <p class="text-white/80 text-lg">Buat short link tanpa koneksi internet atau pihak ketiga</p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="max-w-2xl mx-auto glass-effect rounded-2xl p-8 shadow-2xl">
+            <!-- Input Section -->
+            <div class="mb-6">
+                <label for="originalUrl" class="block text-white font-medium mb-3">URL Asli:</label>
+                <div class="relative">
+                    <input 
+                        type="url" 
+                        id="originalUrl" 
+                        placeholder="https://example.com/very-long-url-here"
+                        class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/30 focus:border-transparent"
+                    >
+                    <button 
+                        onclick="shortenUrl()" 
+                        class="absolute right-2 top-2 bg-white text-purple-600 px-6 py-2 rounded-md font-medium hover:bg-gray-100 transition-colors duration-200"
+                    >
+                        Perpendek
+                    </button>
+                </div>
+            </div>
+
+            <!-- Result Section -->
+            <div id="resultSection" class="hidden mb-6">
+                <label class="block text-white font-medium mb-3">Short Link:</label>
+                <div class="flex gap-2">
+                    <input 
+                        type="text" 
+                        id="shortUrl" 
+                        readonly
+                        class="flex-1 px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white focus:outline-none"
+                    >
+                    <button 
+                        onclick="copyToClipboard()" 
+                        id="copyBtn"
+                        class="bg-green-500 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-600 transition-colors duration-200"
+                    >
+                        📋 Salin
+                    </button>
+                </div>
+            </div>
+
+            <!-- Test Section -->
+            <div id="testSection" class="hidden mb-6">
+                <button 
+                    onclick="testShortUrl()" 
+                    class="w-full bg-blue-500 text-white py-3 rounded-lg font-medium hover:bg-blue-600 transition-colors duration-200"
+                >
+                    🔍 Test Short Link
+                </button>
+            </div>
+
+            <!-- Statistics -->
+            <div class="bg-white/5 rounded-lg p-4 mb-6">
+                <h3 class="text-white font-medium mb-3">📊 Statistik:</h3>
+                <div class="grid grid-cols-2 gap-4 text-center">
+                    <div>
+                        <div class="text-2xl font-bold text-white" id="totalLinks">0</div>
+                        <div class="text-white/70 text-sm">Total Link</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold text-white" id="totalClicks">0</div>
+                        <div class="text-white/70 text-sm">Total Klik</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- URL List -->
+            <div class="bg-white/5 rounded-lg p-4">
+                <h3 class="text-white font-medium mb-3">📝 Daftar Short Link:</h3>
+                <div id="urlList" class="space-y-2 max-h-60 overflow-y-auto">
+                    <p class="text-white/60 text-center py-4">Belum ada short link yang dibuat</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Card -->
+        <div class="max-w-2xl mx-auto mt-6 glass-effect rounded-xl p-6">
+            <h3 class="text-white font-medium mb-3">ℹ️ Informasi:</h3>
+            <ul class="text-white/80 text-sm space-y-2">
+                <li>• Short link bekerja secara lokal di browser Anda</li>
+                <li>• Data tersimpan di localStorage browser</li>
+                <li>• Tidak memerlukan koneksi internet untuk membuat short link</li>
+                <li>• Short link hanya berfungsi di perangkat yang sama</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Storage untuk menyimpan URL mapping
+        let urlDatabase = JSON.parse(localStorage.getItem('urlShortener') || '{}');
+        let stats = JSON.parse(localStorage.getItem('urlShortenerStats') || '{"totalLinks": 0, "totalClicks": 0}');
+
+        // Update statistik di UI
+        function updateStats() {
+            document.getElementById('totalLinks').textContent = stats.totalLinks;
+            document.getElementById('totalClicks').textContent = stats.totalClicks;
+        }
+
+        // Generate short code
+        function generateShortCode() {
+            const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let result = '';
+            for (let i = 0; i < 6; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+
+        // Validasi URL
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // Fungsi untuk memperpendek URL
+        function shortenUrl() {
+            const originalUrl = document.getElementById('originalUrl').value.trim();
+            
+            if (!originalUrl) {
+                alert('Silakan masukkan URL yang ingin diperpendek!');
+                return;
+            }
+
+            if (!isValidUrl(originalUrl)) {
+                alert('URL tidak valid! Pastikan URL dimulai dengan http:// atau https://');
+                return;
+            }
+
+            // Cek apakah URL sudah ada
+            for (let code in urlDatabase) {
+                if (urlDatabase[code].original === originalUrl) {
+                    showResult(`short://${code}`);
+                    return;
+                }
+            }
+
+            // Generate short code baru
+            let shortCode;
+            do {
+                shortCode = generateShortCode();
+            } while (urlDatabase[shortCode]);
+
+            // Simpan ke database
+            urlDatabase[shortCode] = {
+                original: originalUrl,
+                created: new Date().toISOString(),
+                clicks: 0
+            };
+
+            // Update statistik
+            stats.totalLinks++;
+            
+            // Simpan ke localStorage
+            localStorage.setItem('urlShortener', JSON.stringify(urlDatabase));
+            localStorage.setItem('urlShortenerStats', JSON.stringify(stats));
+
+            // Tampilkan hasil
+            showResult(`short://${shortCode}`);
+            updateUrlList();
+            updateStats();
+        }
+
+        // Tampilkan hasil short URL
+        function showResult(shortUrl) {
+            document.getElementById('shortUrl').value = shortUrl;
+            document.getElementById('resultSection').classList.remove('hidden');
+            document.getElementById('testSection').classList.remove('hidden');
+        }
+
+        // Copy ke clipboard
+        function copyToClipboard() {
+            const shortUrl = document.getElementById('shortUrl');
+            shortUrl.select();
+            shortUrl.setSelectionRange(0, 99999);
+            
+            try {
+                document.execCommand('copy');
+                const copyBtn = document.getElementById('copyBtn');
+                const originalText = copyBtn.innerHTML;
+                copyBtn.innerHTML = '✅ Tersalin!';
+                copyBtn.classList.add('copy-animation');
+                
+                setTimeout(() => {
+                    copyBtn.innerHTML = originalText;
+                    copyBtn.classList.remove('copy-animation');
+                }, 2000);
+            } catch (err) {
+                alert('Gagal menyalin ke clipboard');
+            }
+        }
+
+        // Test short URL
+        function testShortUrl() {
+            const shortUrl = document.getElementById('shortUrl').value;
+            const shortCode = shortUrl.replace('short://', '');
+            
+            if (urlDatabase[shortCode]) {
+                // Update click count
+                urlDatabase[shortCode].clicks++;
+                stats.totalClicks++;
+                
+                // Simpan update
+                localStorage.setItem('urlShortener', JSON.stringify(urlDatabase));
+                localStorage.setItem('urlShortenerStats', JSON.stringify(stats));
+                
+                // Redirect ke URL asli
+                window.open(urlDatabase[shortCode].original, '_blank');
+                updateUrlList();
+                updateStats();
+            } else {
+                alert('Short URL tidak ditemukan!');
+            }
+        }
+
+        // Update daftar URL
+        function updateUrlList() {
+            const urlList = document.getElementById('urlList');
+            
+            if (Object.keys(urlDatabase).length === 0) {
+                urlList.innerHTML = '<p class="text-white/60 text-center py-4">Belum ada short link yang dibuat</p>';
+                return;
+            }
+
+            let html = '';
+            for (let code in urlDatabase) {
+                const data = urlDatabase[code];
+                const shortUrl = `short://${code}`;
+                const date = new Date(data.created).toLocaleDateString('id-ID');
+                
+                html += `
+                    <div class="bg-white/5 rounded-lg p-3 border border-white/10">
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="flex-1 min-w-0">
+                                <div class="text-white font-medium text-sm mb-1">${shortUrl}</div>
+                                <div class="text-white/70 text-xs truncate">${data.original}</div>
+                            </div>
+                            <div class="text-right ml-4">
+                                <div class="text-white/60 text-xs">${date}</div>
+                                <div class="text-white/60 text-xs">${data.clicks} klik</div>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="copySpecificUrl('${shortUrl}')" class="text-xs bg-white/10 text-white px-2 py-1 rounded hover:bg-white/20 transition-colors">
+                                Salin
+                            </button>
+                            <button onclick="testSpecificUrl('${code}')" class="text-xs bg-blue-500/20 text-blue-200 px-2 py-1 rounded hover:bg-blue-500/30 transition-colors">
+                                Test
+                            </button>
+                            <button onclick="deleteUrl('${code}')" class="text-xs bg-red-500/20 text-red-200 px-2 py-1 rounded hover:bg-red-500/30 transition-colors">
+                                Hapus
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            urlList.innerHTML = html;
+        }
+
+        // Copy specific URL
+        function copySpecificUrl(shortUrl) {
+            navigator.clipboard.writeText(shortUrl).then(() => {
+                // Visual feedback bisa ditambahkan di sini
+            });
+        }
+
+        // Test specific URL
+        function testSpecificUrl(code) {
+            if (urlDatabase[code]) {
+                urlDatabase[code].clicks++;
+                stats.totalClicks++;
+                localStorage.setItem('urlShortener', JSON.stringify(urlDatabase));
+                localStorage.setItem('urlShortenerStats', JSON.stringify(stats));
+                window.open(urlDatabase[code].original, '_blank');
+                updateUrlList();
+                updateStats();
+            }
+        }
+
+        // Delete URL
+        function deleteUrl(code) {
+            if (confirm('Yakin ingin menghapus short link ini?')) {
+                delete urlDatabase[code];
+                stats.totalLinks--;
+                localStorage.setItem('urlShortener', JSON.stringify(urlDatabase));
+                localStorage.setItem('urlShortenerStats', JSON.stringify(stats));
+                updateUrlList();
+                updateStats();
+            }
+        }
+
+        // Handle Enter key
+        document.getElementById('originalUrl').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                shortenUrl();
+            }
+        });
+
+        // Initialize
+        updateStats();
+        updateUrlList();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'969eecfcd3cb5cec',t:'MTc1NDMxOTY0MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
